@@ -6,6 +6,8 @@ import {
 
 import * as cheerio from 'cheerio'
 
+import { checkGuard } from './BatCave'
+
 const DOMAIN = "https://batcave.biz";
 
 export const parseHomeSections = async (
@@ -29,6 +31,9 @@ export const parseHomeSections = async (
         source.requestManager.schedule(request, 1),
         source.requestManager.schedule(requestCatalogue, 1)
     ])
+
+    checkGuard(response)
+    checkGuard(responseCatalogue)
 
     const [$, $catalogue] = await Promise.all([
         cheerio.load(response.data as string),

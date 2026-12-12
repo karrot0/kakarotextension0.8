@@ -27,8 +27,17 @@ import {
 
 const DOMAIN = "https://batcave.biz";
 
+export function checkGuard(response: Response): void {
+    const body = response.data ?? "";
+    const isChallengePage = body.includes("powNonce") && body.includes('"/_v"');
+
+    if (response.headers?.location?.includes("/_c?") || response.status === 403 || response.status === 503 || isChallengePage) {
+        throw new Error("CLOUDFLARE BYPASS ERROR:\nPlease go to the homepage of BatCave and press the cloud icon.");
+    }
+}
+
 export const BatCaveInfo: SourceInfo = {
-    version: '0.0.9',
+    version: '0.0.10',
     name: 'BatCave',
     description: `Extension that pulls manga from ${DOMAIN}`,
     author: 'Karrot',
@@ -94,6 +103,7 @@ export class BatCave
         })
 
         const response = await this.requestManager.schedule(request, 1)
+        checkGuard(response)
         const $ = cheerio.load(response.data as string)
 
         const title = $("h1").first().text().trim();
@@ -178,6 +188,7 @@ export class BatCave
         })
 
         const response = await this.requestManager.schedule(request, 1)
+        checkGuard(response)
         const $ = cheerio.load(response.data as string)
 
         const results: PartialSourceManga[] = []
@@ -292,6 +303,7 @@ export class BatCave
         })
 
         const response = await this.requestManager.schedule(request, 1)
+        checkGuard(response)
         const $ = cheerio.load(response.data as string)
 
         const results: PartialSourceManga[] = []
@@ -397,6 +409,7 @@ export class BatCave
         });
 
         const response = await this.requestManager.schedule(request, 1)
+        checkGuard(response)
         const $ = cheerio.load(response.data as string)
 
         const chapters: Chapter[] = [];
@@ -411,12 +424,12 @@ export class BatCave
         const jsonMatch = chapterScript.match(/window\.__DATA__\s*=\s*({[\s\S]*?});/);
         const jsonData = jsonMatch ? jsonMatch[1] : null;
 
-        try {
-            if (!jsonData) throw new Error("No JSON data found");
+        // Returning [] here makes Paperback wipe the stored chapters and their read progress
+        if (!jsonData) throw new Error("No JSON data found");
 
-            const parsedData = JSON.parse(jsonData);
+        const parsedData = JSON.parse(jsonData);
 
-            if (parsedData.chapters) {
+        if (parsedData.chapters) {
             parsedData.chapters.forEach((chapter: any) => {
                 if (chapter.id && typeof chapter.id === "number") {
                 const [day, month, year] = chapter.date
@@ -434,9 +447,6 @@ export class BatCave
                 console.error("Invalid Chapter");
                 }
             });
-            }
-        } catch (err) {
-            console.error("Error parsing JSON data:", err);
         }
 
         return chapters;
@@ -453,6 +463,7 @@ export class BatCave
         })
 
         const response = await this.requestManager.schedule(request, 1)
+        checkGuard(response)
 
         const parsed = JSON.parse(response.data as string) as {
             success?: boolean;
