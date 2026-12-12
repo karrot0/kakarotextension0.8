@@ -739,7 +739,8 @@ var _Sources = (() => {
   var BatCave_exports = {};
   __export(BatCave_exports, {
     BatCave: () => BatCave,
-    BatCaveInfo: () => BatCaveInfo
+    BatCaveInfo: () => BatCaveInfo,
+    checkGuard: () => checkGuard
   });
   var import_types3 = __toESM(require_lib());
 
@@ -14905,6 +14906,8 @@ var _Sources = (() => {
       source.requestManager.schedule(request, 1),
       source.requestManager.schedule(requestCatalogue, 1)
     ]);
+    checkGuard(response);
+    checkGuard(responseCatalogue);
     const [$2, $catalogue] = await Promise.all([
       load(response.data),
       load(responseCatalogue.data)
@@ -14999,8 +15002,15 @@ var _Sources = (() => {
 
   // src/BatCave/BatCave.ts
   var DOMAIN2 = "https://batcave.biz";
+  function checkGuard(response) {
+    const body = response.data ?? "";
+    const isChallengePage = body.includes("powNonce") && body.includes('"/_v"');
+    if (response.headers?.location?.includes("/_c?") || response.status === 403 || response.status === 503 || isChallengePage) {
+      throw new Error("CLOUDFLARE BYPASS ERROR:\nPlease go to the homepage of BatCave and press the cloud icon.");
+    }
+  }
   var BatCaveInfo = {
-    version: "0.0.9",
+    version: "0.0.10",
     name: "BatCave",
     description: `Extension that pulls manga from ${DOMAIN2}`,
     author: "Karrot",
@@ -15051,6 +15061,7 @@ var _Sources = (() => {
         method: "GET"
       });
       const response = await this.requestManager.schedule(request, 1);
+      checkGuard(response);
       const $2 = load(response.data);
       const title = $2("h1").first().text().trim();
       const rawImage = $2(".page__poster img").attr("src") || "";
@@ -15107,6 +15118,7 @@ var _Sources = (() => {
         method: "GET"
       });
       const response = await this.requestManager.schedule(request, 1);
+      checkGuard(response);
       const $2 = load(response.data);
       const results = [];
       const newCollectedIds = [...collectedIds];
@@ -15183,6 +15195,7 @@ var _Sources = (() => {
         method: "GET"
       });
       const response = await this.requestManager.schedule(request, 1);
+      checkGuard(response);
       const $2 = load(response.data);
       const results = [];
       const newCollectedIds = [...collectedIds];
@@ -15252,6 +15265,7 @@ var _Sources = (() => {
         method: "GET"
       });
       const response = await this.requestManager.schedule(request, 1);
+      checkGuard(response);
       const $2 = load(response.data);
       const chapters = [];
       const chapterScript = $2(".page__chapters-list script").filter((_, el) => {
@@ -15260,28 +15274,24 @@ var _Sources = (() => {
       }).first().html() || "";
       const jsonMatch = chapterScript.match(/window\.__DATA__\s*=\s*({[\s\S]*?});/);
       const jsonData = jsonMatch ? jsonMatch[1] : null;
-      try {
-        if (!jsonData) throw new Error("No JSON data found");
-        const parsedData = JSON.parse(jsonData);
-        if (parsedData.chapters) {
-          parsedData.chapters.forEach((chapter) => {
-            if (chapter.id && typeof chapter.id === "number") {
-              const [day, month, year] = chapter.date.split(".").map(Number);
-              const isoDate = `${year}-${month.toString().padStart(2, "0")}-${day.toString().padStart(2, "0")}`;
-              chapters.push(App.createChapter({
-                id: chapter.id.toString(),
-                chapNum: chapter.posi,
-                name: chapter.title || `Chapter ${chapter.posi}`,
-                time: new Date(isoDate),
-                langCode: "\u{1F1EC}\u{1F1E7}"
-              }));
-            } else {
-              console.error("Invalid Chapter");
-            }
-          });
-        }
-      } catch (err) {
-        console.error("Error parsing JSON data:", err);
+      if (!jsonData) throw new Error("No JSON data found");
+      const parsedData = JSON.parse(jsonData);
+      if (parsedData.chapters) {
+        parsedData.chapters.forEach((chapter) => {
+          if (chapter.id && typeof chapter.id === "number") {
+            const [day, month, year] = chapter.date.split(".").map(Number);
+            const isoDate = `${year}-${month.toString().padStart(2, "0")}-${day.toString().padStart(2, "0")}`;
+            chapters.push(App.createChapter({
+              id: chapter.id.toString(),
+              chapNum: chapter.posi,
+              name: chapter.title || `Chapter ${chapter.posi}`,
+              time: new Date(isoDate),
+              langCode: "\u{1F1EC}\u{1F1E7}"
+            }));
+          } else {
+            console.error("Invalid Chapter");
+          }
+        });
       }
       return chapters;
     }
@@ -15294,6 +15304,7 @@ var _Sources = (() => {
         data: `news_id=${newsId}&chapter_id=${chapterId}`
       });
       const response = await this.requestManager.schedule(request, 1);
+      checkGuard(response);
       const parsed = JSON.parse(response.data);
       const pages = (parsed.data?.images ?? []).map(normalizeImageUrl);
       return App.createChapterDetails({
